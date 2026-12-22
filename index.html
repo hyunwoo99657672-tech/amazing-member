@@ -370,7 +370,7 @@ details.more .in.imgs{display:grid;grid-template-columns:1fr;gap:14px;justify-it
 .btn-main.hero-btn{color:#1d1606;padding-right:88px;background:linear-gradient(135deg,#f6d77e 0%,#e3b448 60%,#d29f35 100%);border:0;box-shadow:0 8px 22px rgba(196,148,44,.32)}.btn-main.hero-btn small{color:#4a3a14}.btn-main.hero-btn .arrow{background:#1d1606;color:#f2d27a}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn-main.hero-btn{color:#f2d27a;background:radial-gradient(120% 140% at 85% 0%,#4a3a17 0%,#17130c 55%);border:1.5px solid #6b5520}:root:not([data-theme="light"]) .btn-main.hero-btn small{color:#d9c58c}:root:not([data-theme="light"]) .btn-main.hero-btn .arrow{background:#e8be55;color:#17130c}}
 .start-card .lic-box,.lic-box{flex:none;width:48px;height:48px;border-radius:14px;background:#17130c;color:#e8be55;display:grid;place-items:center}.lic-box .lic{width:24px;height:24px}.start-card .lic-box{color:#e8be55}.start-card b{color:var(--ink)}
-.stepper{padding:10px 6px}.stepper .ctrl{gap:2px}.stepper button{width:36px;height:44px}.stepper input{letter-spacing:-.02em}@media (max-width:340px){.stepper button{width:30px}}
+.stepper{padding:10px 6px}.stepper .ctrl{gap:2px}.stepper button{width:44px;height:48px}.stepper input{letter-spacing:-.02em}@media (max-width:340px){.stepper button{width:40px}}
 .lic{width:26px;height:26px;display:block}.grid2 .tile .ic{width:44px;height:44px;border-radius:13px;background:#17130c;color:#e8be55;display:grid;place-items:center}.grid2 .tile .ic .lic{width:24px;height:24px}
 .goal-ic{color:#e8be55}.goal-ic .lic{width:26px;height:26px}.inst-bar .lic{width:20px;height:20px;color:var(--gold)}
 .more-sec{display:grid;gap:10px}.grid2 .tile-wide{grid-column:1/-1;min-height:92px}.new-tag{font-style:normal;font-size:11px;font-weight:800;color:#fff;background:var(--accent);border-radius:999px;padding:2px 7px;margin-left:6px;vertical-align:middle}
@@ -446,11 +446,16 @@ let data={},loadProblem=null;
   catch(e){ // 기록을 읽지 못하면 빈 기록으로 덮어쓰지 않고 원본을 따로 보관해요
     loadProblem='corrupt';try{localStorage.setItem(KEY+'-damaged-'+Date.now(),raw)}catch(_){}
     try{const prev=JSON.parse(localStorage.getItem(KEY+'-prev')||'null');if(prev&&Array.isArray(prev.logs)){data=prev;loadProblem='restored'}}catch(_){}}})();
-data.logs=Array.isArray(data.logs)?data.logs.filter(l=>l&&typeof l==='object'&&!isNaN(new Date(l.date))):[];
-data.logs.forEach(l=>{if(!Array.isArray(l.items))l.items=[]});
+// 읽을 수 없는 기록은 버리지 않고 따로 보관해요 (KEY-dropped-시간)
+(function(){const bad=[];if(!Array.isArray(data.logs)){if(data.logs!=null)bad.push({logs:data.logs});data.logs=[]}
+  data.logs=data.logs.filter(l=>{const ok=l&&typeof l==='object'&&!isNaN(new Date(l.date));if(!ok)bad.push({log:l});return ok});
+  data.logs.forEach(l=>{if(!Array.isArray(l.items)){if(l.items!=null)bad.push({date:l.date,items:l.items});l.items=[]}
+    l.items=l.items.filter(i=>{const ok=i&&typeof i==='object';if(!ok)bad.push({date:l.date,item:i});return ok});
+    l.items.forEach(i=>{if(i.records!=null&&!Array.isArray(i.records)){bad.push({date:l.date,records:i.records});i.records=[]}if(Array.isArray(i.records))i.records=i.records.filter(r=>{const ok=r&&typeof r==='object';if(!ok)bad.push({date:l.date,record:r});return ok})})});
+  if(data.active&&(!Array.isArray(data.active.queue)||data.active.queue.some(e=>!e||!EX[e.id]||!Array.isArray(e.done)))){bad.push({active:data.active});data.active=null}
+  if(bad.length){try{localStorage.setItem(KEY+'-dropped-'+Date.now(),JSON.stringify(bad))}catch(_){}}})();
 if(data.logs.some((l,i)=>i&&new Date(l.date)<new Date(data.logs[i-1].date)))data.logs.sort((a,b)=>new Date(a.date)-new Date(b.date));
 data.equip=data.equip&&typeof data.equip==='object'?data.equip:{};
-if(data.active&&(!Array.isArray(data.active.queue)||data.active.queue.some(e=>!EX[e.id])))data.active=null;
 let storageOK=true;
 let prevN=-1;
 function save(){try{const txt=JSON.stringify(data);
@@ -488,7 +493,7 @@ const WEEKS={1:{t:'기구와 친해지기',s:'가벼운 무게로 자세부터 �
 function progress(){const p=data.profile||{},days=p.days===3?3:2,sl=strengthLogs(),n=sl.length,total=days*4,inCycle=n%total;
   const wk0=startOfWeek(new Date()).getTime(),thisWeek=sl.filter(l=>new Date(l.date).getTime()>=wk0).length;
   const first=sl[n-inCycle];const elapsed=first&&inCycle?Math.floor((wk0-startOfWeek(new Date(first.date)).getTime())/(7*864e5))+1:1;
-  return {n,days,total,cycle:Math.floor(n/total)+1,week:Math.floor(n/days)%4+1,inCycle,thisWeek,elapsed}}
+  return {n,days,total,cycle:Math.floor(n/total)+1,week:Math.min(Math.floor(n/days)%4+1,Math.max(1,elapsed)),inCycle,thisWeek,elapsed}}
 const BADGES=[
  {id:'first',ic:'🌱',t:'첫걸음',d:'첫 운동 완료',ok:t=>t.n>=1},
  {id:'n3',ic:'🔥',t:'세 번째',d:'운동 3번',ok:t=>t.n>=3},
@@ -545,8 +550,8 @@ function plan(time,condition,focus){
   const slot0=strengthLogs().length, goal=goals[slot0%goals.length];
   const light=condition==='light', novice=level==='new', days=p.days===3?3:2;
   const slot=strengthLogs().length;
-  const cycle=Math.floor(slot/(days*4))+1, week=Math.floor(slot/days)%4+1;
-  const middle=p.age==='middle'&&novice, senior=p.age==='senior'&&novice, earlyMiddle=middle&&week<=2&&cycle===1, firstWeek=novice&&cycle===1&&week===1;
+  const cycle=Math.floor(slot/(days*4))+1, week=Math.min(Math.floor(slot/days)%4+1,progress().elapsed);
+  const middle=p.age==='middle'&&novice, senior=p.age==='senior'&&novice, earlyMiddle=middle&&week<=2&&cycle===1, firstWeek=novice&&cycle===1&&week===1, old=p.age==='senior', care=!!p.care;
   const lower=['0','9','slp','12'].concat(level==='new'?[]:['split','sl']), pull=['2','lrow','3','wpd','11'].concat(level==='new'?[]:['drow']), access=['4','5','7','abd','8','fp','curl','add'];
   const push=['1','lfp','6','10','lip','lsp'].concat(level==='advanced'?['bb','db','ibb','idb']:level==='some'?['db','idb']:[]).concat(level==='new'?[]:['dsp']);
   const at=a=>a[slot%a.length];
@@ -561,13 +566,13 @@ function plan(time,condition,focus){
   const F=FOCUS[focus];
   if(F) ids=F.order(level).filter(i=>EX[i]&&!(novice&&((FREE(i)&&i!=='dlr')||HARD(i)))&&!(i==='13'&&level!=='advanced'));
   if(!F&&goals.includes('hips')&&goal!=='hips'&&!ids.slice(0,time===20?2:3).some(i=>['0','9','12','slp','5','abd','4'].includes(i)))ids.splice(1,0,'5');
-  if(senior) ids=ids.map(i=>i==='9'||i==='12'?'0':i);
+  if(old) ids=ids.map(i=>i==='9'||i==='12'?'0':i);
   // 사진·영상이 아직 없는 기구는 같은 부위 다른 기구로 바꿔서 추천해요 (기구 사용법 목록에는 그대로 있어요)
   const MEDIA=i=>EX[i]&&(EX[i].video||EX[i].ai||EX[i].thumb), OKN=i=>!(novice&&(FREE(i)||HARD(i)));
   ids=ids.map(i=>MEDIA(i)?i:((SWAP[i]||[]).find(x=>MEDIA(x)&&OKN(x)&&!ids.includes(x))||i));
   const want=light||time===20?2:time===35?3:4;
   ids=[...new Set(ids)];
-  for(const extra of F?[]:[...access,...pull,...push]){if(ids.length>=want)break;if(!ids.includes(extra)&&MEDIA(extra)&&!(senior&&(extra==='9'||extra==='12'))&&!(novice&&(FREE(extra)||HARD(extra))))ids.push(extra)}
+  for(const extra of F?[]:[...access,...pull,...push]){if(ids.length>=want)break;if(!ids.includes(extra)&&MEDIA(extra)&&!(old&&(extra==='9'||extra==='12'))&&!(novice&&(FREE(extra)||HARD(extra))))ids.push(extra)}
   ids=ids.slice(0,want);
   const curlCount=data.logs.filter(l=>(l.items||[]).some(i=>String(i.id).startsWith('4'))).length;
   const rest=(light||novice?90:goal==='muscle'?120:90)+(middle?15:0);
@@ -576,22 +581,23 @@ function plan(time,condition,focus){
   const queue=ids.map(id=>{
     const key=id==='4'?(curlCount%2?'4l':'4s'):id;
     const last=lastOf(key);
-    return {id:key,target:2,done:[],rest:rest+(senior||last?.effort==='hard'?15:0),repMin,repMax,lastHard:last?.effort==='hard'};
+    return {id:key,target:2,done:[],rest:rest+(old||last?.effort==='hard'?15:0),repMin,repMax,lastHard:last?.effort==='hard',light:light||care};
   });
   const warm=time===20?3:time===35?4:5;
   const W=g=>g==='weight'?{20:8,35:15,50:22}[time]:light?{20:5,35:8,50:12}[time]:g==='fitness'?{20:6,35:12,50:18}[time]:g==='shape'?{20:6,35:10,50:15}[time]:{20:4,35:6,50:8}[time];
   let walk=Math.max(...goals.map(W));
   if(F) walk=Math.min(walk,{20:4,35:6,50:8}[time]);
+  if(light) walk=Math.min(walk,{20:5,35:8,50:12}[time]);
   const s={queue,warm,walk,time,condition,goal,goals,focus:F?focus:null,level,days,week,cycle,slot,index:-1,phase:'warm',started:Date.now(),note:''};
-  const maxT=light||senior||earlyMiddle||firstWeek?2:novice?3:(goal==='muscle'||F)?4:3;
+  const maxT=light||senior||care||earlyMiddle||firstWeek?2:novice||old?3:(goal==='muscle'||F)?4:3;
   for(let r=0;r<3;r++)for(const e of queue){if(e.target>=maxT||e.lastHard||(days===3&&e.target>=3))continue;e.target++;if(minutes(s)>time)e.target--}
   // 2주차부터는 세트를 조금씩 늘려요: 2주차 1개 기구, 3주차부터 2개 기구를 3세트로 (걷기 시간을 조금 줄여서 자리 만들어요)
-  if(time>20&&!light&&!senior&&!earlyMiddle&&!firstWeek&&week>=2){const need=week>=3&&!goals.includes('weight')?2:1;let have=queue.filter(e=>e.target>=3).length;
+  if(time>20&&!light&&!senior&&!care&&!earlyMiddle&&!firstWeek&&week>=2){const need=week>=3&&!goals.includes('weight')?2:1;let have=queue.filter(e=>e.target>=3).length;
     for(const e of queue){if(have>=need)break;if(e.target<3&&!e.lastHard&&!(days===3&&e.target>=3)){e.target=3;have++}}}
   if(minutes(s)>time) s.walk=Math.max(2,s.walk-(minutes(s)-time));
   s.walk=Math.floor(s.walk);
   const gap=F?lastFocusGap(focus):null;
-  s.note=[gap!=null&&gap<40?`최근 ${gap<24?'하루 안에':'이틀 안에'} 같은 부위를 운동했어요. 근육은 쉬는 동안 자라요. 오늘은 다른 부위나 추천 루틴도 좋아요.`:'',firstWeek?'첫 주는 2세트씩만 해요. 기구와 친해지는 게 목표예요.':'',middle?'세트 사이에 15초 더 쉬어요.':'',earlyMiddle?'첫 2주는 2세트부터 시작해요.':'',senior?'무릎 부담이 적은 기구 위주로 골랐어요.':''].filter(Boolean).join(' ');
+  s.note=[gap!=null&&gap<40?`최근 ${gap<24?'하루 안에':'이틀 안에'} 같은 부위를 운동했어요. 근육은 쉬는 동안 자라요. 오늘은 다른 부위나 추천 루틴도 좋아요.`:'',firstWeek?'첫 주는 2세트씩만 해요. 기구와 친해지는 게 목표예요.':'',middle?'세트 사이에 15초 더 쉬어요.':'',earlyMiddle?'첫 2주는 2세트부터 시작해요.':'',old?'무릎 부담이 적은 기구 위주로 골랐어요.':'',care?'아픈 곳이 있다고 알려주셨어요. 6층 데스크에서 확인한 범위 안에서만 하고, 아픈 부위 운동은 건너뛰어요. 오늘은 무게를 올리지 않아요.':''].filter(Boolean).join(' ');
   return s;
 }
 function minutes(s){return s.warm+s.walk+s.queue.reduce((m,e)=>m+2+e.target*0.75+Math.max(0,e.target-1)*e.rest/60,0)}
@@ -606,10 +612,11 @@ function suggestion(e){
   const kg=top(last), lastReps=last.records[last.records.length-1].reps, max=last.repMax||e.repMax, step=stepOf(e.id);
   const allTop=last.records.every(r=>r.reps>=max);
   if(kg==null) return {kg:null,text:'지난번엔 무게를 안 적었어요. 오늘 적어두면 다음부터 무게를 맞춰드려요.'};
-  if(last.formDrop) return {kg,text:`지난번 자세가 흔들려서 ${kg}kg으로 내렸어요. 오늘은 이 무게로 자세부터 단단하게 만들어요.`};
+  if(last.formDrop){const lk=[...last.records].reverse().find(x=>x.kg>0)?.kg;const dk=lk!=null&&lk<kg?lk:(kg-step>0?kg-step:kg);return {kg:dk,text:`지난번 자세가 흔들려서 ${dk}kg으로 내렸어요. 오늘은 이 무게로 자세부터 단단하게 만들어요.`}}
   if(last.effort==='hard'&&lastReps<e.repMin&&kg-step>0) return {kg:kg-step,text:`지난번 ${kg}kg에서 목표 횟수를 못 채웠어요. 오늘은 한 칸 내려서(예: ${kg-step}kg) 자세에 집중해요. 내리는 것도 성장 과정이에요.`};
   if(last.effort==='hard') return {kg,text:`지난번 ${kg}kg이 힘들었어요. 같은 무게로 천천히, 횟수를 하나씩 늘려봐요.`};
   const prev=H[1], easyTwice=last.effort==='easy'&&prev&&prev.effort==='easy'&&top(prev)===kg;
+  if((allTop||easyTwice)&&e.light) return {kg,text:`지난번 ${kg}kg이 잘 됐어요. 오늘은 가볍게 하는 날이라 무게는 올리지 않아요. 같은 무게로 편하게 해요.`};
   if(allTop||easyTwice) return {kg:kg+step,up:true,text:`지난번 ${kg}kg${allTop?'으로 목표를 다 채웠어요!':'이 두 번 연속 쉬웠어요!'} 오늘은 ${UNIT(e.id)}만 올려봐요(예: ${kg+step}kg). 올리면 횟수가 줄어드는 게 정상이에요. ${e.repMin}회부터 다시 쌓아요.`};
   if(last.effort==='easy') return {kg,text:`지난번 ${kg}kg이 쉬웠어요. 오늘 ${max}회까지 채워보고, 다음에도 쉬우면 그때 올려요.`};
   if(H.length===3&&H.every(h=>top(h)===kg)&&!H.some(h=>h.records.every(r=>r.reps>=max))) return {kg,plateau:true,text:`${kg}kg으로 3번째예요. 쉬는 시간을 꼭 지키고, 내려올 때 2~3초 천천히 해보세요. 계속 막히면 '성장 가이드'의 정체기 방법을 써봐요.`};
@@ -666,7 +673,7 @@ function mainVideo(ex,compact){
   return `<div class="mv${compact?' compact':''}${portrait?' portrait':''}" style="aspect-ratio:${dim[0]}/${dim[1]}" data-mv>
     <video src="${vid}" poster="${esc(poster)}" autoplay muted loop playsinline preload="metadata" aria-label="${esc(ex.name)} ${label}"></video>
     <span class="mv-tag" data-mvtag>${label}</span>
-    <button class="mv-btn mv-pp" data-act="mv-pp" aria-label="재생/일시정지">❚❚</button>
+    <button class="mv-btn mv-pp" data-act="mv-pp" aria-label="재생/일시정지">▶</button>
     ${ex.video?'<button class="mv-btn mv-snd" data-act="mv-snd" aria-pressed="false">🔇 소리 켜기</button>':''}
     <button class="mv-btn mv-slow" data-act="mv-slow" aria-pressed="false" aria-label="느리게 보기">0.5배</button>
     <button class="mv-btn mv-fs" data-act="mv-fs" aria-label="크게 보기">⤢</button>
@@ -798,7 +805,7 @@ workout(){
     <div class="stack"><p class="step-label">마지막 · 마무리</p><h1>기구 운동 끝!<br>${s.walk}분${s.walk>=12?' 걸어요':'만 걸어요'}.</h1><p class="muted">${s.goal==='fitness'?'1분 빠르게 · 2분 보통, 번갈아':(s.goal==='weight'||(s.goals||[]).includes('weight'))?'트레드밀 경사 5~10%, 숨이 조금 찰 정도로 빠르게 걸어요. 체지방 관리에 제일 중요한 시간이에요':'조금 빠르게'} · 마지막 2분은 천천히</p></div>
     <button class="btn btn-main" data-act="finish">다 걸었어요 · 오늘 운동 끝</button>
     <button class="btn btn-soft" data-act="finish-skip">걷기는 건너뛰고 끝내기</button></div>`;
-  const e=s.queue[s.index], x=EX[e.id], T=s.cls&&TRAINERS[s.cls], cst=T&&T.steps[s.index];
+  const e=s.queue[s.index], x=EX[e.id], T=s.cls&&TRAINERS[s.cls], stI=e.st!=null?e.st:s.index, cst=T&&T.steps[stI]&&T.steps[stI].eid===e.id?T.steps[stI]:null;
   if(s.phase==='rest'){
     const next=e.done.length<e.target?`${x.name} ${e.done.length+1}세트`:(s.queue[s.index+1]?EX[s.queue[s.index+1].id].name:'마무리 걷기');
     return top()+`<div class="stack-lg">${bar}<div class="rest">
@@ -835,7 +842,7 @@ workout(){
     ${kind(e.id)==='bar'&&first?'<p class="note warn small"><b>바벨은 안전이 먼저</b>무거우면 보조자와 함께, 원판엔 클립을 채워요.</p>':''}
     <button class="btn btn-main" data-act="set-done">✓ ${setN}세트 완료</button>
   </div>
-  ${cst?`<div class="card stack"><p class="tr-pt">${esc(cst.pt)}</p><ul class="cues">${cst.how.map(q=>`<li>${esc(q)}</li>`).join('')}</ul></div>${cst.mus?musclesCard({mus:cst.mus,feel:cst.feel},true)+`<p class="small tr-feel">💪 ${esc(cst.feel)}</p>`:''}<details class="more"><summary>🚫 주의 · 이럴 땐 멈춰요</summary><div class="in"><p>${esc(cst.care)}</p></div></details>${cst.tip?`<details class="more"><summary>💡 ${esc(nm(T))} 꿀팁</summary><div class="in"><p>${esc(cst.tip)}</p></div></details>`:''}${trAsk(s.cls,s.index)}`:''}
+  ${cst?`<div class="card stack"><p class="tr-pt">${esc(cst.pt)}</p><ul class="cues">${cst.how.map(q=>`<li>${esc(q)}</li>`).join('')}</ul></div>${cst.mus?musclesCard({mus:cst.mus,feel:cst.feel},true)+`<p class="small tr-feel">💪 ${esc(cst.feel)}</p>`:''}<details class="more"><summary>🚫 주의 · 이럴 땐 멈춰요</summary><div class="in"><p>${esc(cst.care)}</p></div></details>${cst.tip?`<details class="more"><summary>💡 ${esc(nm(T))} 꿀팁</summary><div class="in"><p>${esc(cst.tip)}</p></div></details>`:''}${trAsk(s.cls,stI)}`:''}
   ${cst?'':`<div class="card stack">${s.focus&&FOCUS[s.focus].tip[e.id]?`<p class="focus-tip"><b>${FOCUS[s.focus].ic} ${FOCUS[s.focus].t} 포인트</b>${esc(FOCUS[s.focus].tip[e.id])}</p>`:''}<ul class="cues">${x.quick.map(q=>`<li>${esc(q)}</li>`).join('')}</ul>${data.equip[e.id]?`<p class="hint">내 설정 메모: ${esc(data.equip[e.id])}</p>`:''}</div>
   ${first?`${SETUPV[e.id]?`<div class="setv-card"><p class="step-label">🎬 기구 세팅, 영상으로 보고 따라 해요</p>${setupVid(e.id)}</div>`:''}<details class="more" ${!SETUPV[e.id]&&(sug.first||needs('setup')||needs('form'))?'open':''}><summary>${SETUPV[e.id]?'기구 맞추는 법 (글로 보기)':'기구 맞추는 법'}</summary><div class="in"><ol class="steps-n">${x.setup.map(([t,d])=>`<li><div><b>${esc(t)}</b><span>${esc(d)}</span></div></li>`).join('')}</ol>${KG_HINT[kind(e.id)]?`<p class="muted small">${KG_HINT[kind(e.id)]}</p>`:''}${x.lock?`<div class="lock-card" role="group" aria-label="시작 전 확인"><h3>✅ 시작 전 확인 <small>눌러서 체크해요</small></h3>${x.lock.map(t=>`<button class="lock-i" data-act="lock" aria-pressed="false"><span class="bx" aria-hidden="true"></span>${esc(t)}</button>`).join('')}</div>`:''}</div></details>`:''}
   ${x.pain?`<details class="more"><summary>🚫 이런 통증이면 멈춰요</summary><div class="in"><ul class="pain-l">${x.pain.map(([w,f])=>`<li><b>${esc(w)}</b><span>${esc(f)}</span></li>`).join('')}</ul></div></details>`:''}
@@ -1158,14 +1165,22 @@ const IS_IOS=/iPhone|iPad|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navi
 const IS_AND=/Android/i.test(UA);
 const STANDALONE=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IS_SAFARI=IS_IOS&&/Safari\//.test(UA)&&!/CriOS|FxiOS|EdgiOS|OPiOS|KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\/|DaumApps|Whale|GSA\//.test(UA);
+const IS_SAMSUNG=IS_AND&&/SamsungBrowser/.test(UA)&&!/; wv\)|KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\/|DaumApps/.test(UA);
 const IS_CHROME=IS_AND&&/Chrome\//.test(UA)&&!/SamsungBrowser|; wv\)|EdgA|OPR|Whale|KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\/|DaumApps|YaBrowser|Firefox|Version\/\d/.test(UA);
 function openRightBrowser(force){
   if(ON_CLAUDE||STANDALONE)return false;
   let tried=null;try{tried=sessionStorage.getItem('rb')}catch(e){}
   if(tried&&!force)return false;
-  const u=location.href.split('#')[0];
-  if(IS_AND&&!IS_CHROME){try{sessionStorage.setItem('rb','1')}catch(e){}location.href='intent://'+u.replace(/^https?:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome;end';return true}
-  if(IS_IOS&&!IS_SAFARI){try{sessionStorage.setItem('rb','1')}catch(e){}location.href=/KAKAOTALK/.test(UA)?'kakaotalk://web/openExternal?url='+encodeURIComponent(u):'x-safari-'+u;return true}
+  const u=location.href.split('#')[0], h=location.hash||'';
+  // 삼성 인터넷: 이미 이 브라우저에 기록이 있거나, 크롬으로 못 넘어간 적이 있으면 그대로 써요
+  let noBounce=false;try{noBounce=localStorage.getItem(KEY+'-stay')==='1'}catch(e){}
+  if(IS_SAMSUNG&&(noBounce||data.profile||data.logs.length))return false;
+  if(IS_AND&&!IS_CHROME){try{sessionStorage.setItem('rb','1')}catch(e){}
+    // 안드로이드 intent 주소에는 #을 쓸 수 없어서, 기구 주소는 ?h= 로 바꿔서 넘겨요
+    const uh=h?u+(u.includes('?')?'&':'?')+'h='+encodeURIComponent(h.slice(1)):u;
+    const fb=IS_SAMSUNG?';S.browser_fallback_url='+encodeURIComponent(uh+(uh.includes('?')?'&':'?')+'nb=1'):'';
+    location.href='intent://'+uh.replace(/^https?:\/\//,'')+'#Intent;scheme=https;package=com.android.chrome'+fb+';end';return true}
+  if(IS_IOS&&!IS_SAFARI){try{sessionStorage.setItem('rb','1')}catch(e){}const full=u+h;location.href=/KAKAOTALK/.test(UA)?'kakaotalk://web/openExternal?url='+encodeURIComponent(full):'x-safari-'+full;return true}
   return false}
 const BROWSER=IS_IOS?'사파리':'크롬';
 const APPNAME=/KAKAOTALK/i.test(navigator.userAgent||'')?'카카오톡':/NAVER/i.test(navigator.userAgent||'')?'네이버 앱':'다른 앱';
@@ -1189,8 +1204,8 @@ const TRAINERS={
        why:'무릎은 골반과 발목 사이에서 피해를 보는 관절이에요. 다리를 돌리는 허벅지 근육이 뻣뻣해지면 무릎에 통증이 생길 수 있어서 먼저 풀어줘요.',
        how:['편하게 옆으로 누워요.','다리를 폼롤러 위에 올리고, 고관절 각도는 90도로 맞춰요.','무릎 바로 위쪽 부분을 천천히 왔다 갔다 밀어요.','더 풀고 싶으면 발을 살짝 들어주세요.'],
        care:'빨리 하면 효과가 없어요. 너무 아프면 움직이지 말고 누른 채 호흡만 하세요. 통증이 계속되면 로미 팀장을 찾아주세요.',
-       tip:'여기가 유난히 아프면 무릎에 문제가 있을 확률이 높아요. 덜 아플 때까지 천천히 반복하세요.'},
-      {k:'허벅지 바깥 풀기',eid:'router',sets:'덜 아플 때까지 천천히 · 양쪽 모두',mus:{p:['quads'],s:['glutes'],a:[]},feel:'허벅지 바깥이 찌릿하게 아프면 정답이에요. 처음엔 올라오기만 해도 아플 수 있어요.',pt:'몸을 살짝 앞으로 기울이고, 위·중간·아래로 나눠서 풀어요',ex:'바깥쪽 허벅지 폼롤러',id:null,
+       tip:'여기가 유난히 아프면 무릎 주변이 많이 굳어 있다는 신호일 수 있어요. 참을 수 있는 만큼만 천천히 하고, 계속 아프면 로미 팀장에게 알려주세요.'},
+      {k:'허벅지 바깥 풀기',eid:'router',sets:'덜 아플 때까지 천천히 · 양쪽 모두',mus:{p:['quads'],s:['glutes'],a:[]},feel:'허벅지 바깥이 뻐근하게 눌리는 느낌이면 잘 되고 있어요. 찌릿하거나 저리면 바로 멈추고 트레이너에게 알려주세요.',pt:'몸을 살짝 앞으로 기울이고, 위·중간·아래로 나눠서 풀어요',ex:'바깥쪽 허벅지 폼롤러',id:null,
        vid:'assets/rm-outer.mp4',poster:'assets/rm-outer.jpg',ch:[['자세·동작',0],['나눠서 풀기',34]],
        why:'허벅지 바깥에는 골반부터 무릎까지 이어진 인대가 있어요. 근육보다 뻣뻣해서 잘 굳고, 굳으면 무릎을 잡아당겨요.',
        how:['폼롤러를 바닥에 놓고 옆으로 올라와요.','몸을 살짝 앞으로 기울여요.','위아래로 천천히 왔다 갔다 해요.','위쪽 → 중간 → 아래쪽, 2~3등분으로 나눠서 풀어요.'],
@@ -1348,7 +1363,8 @@ TYPE.bsq='bar';TYPE.bdl='bar';
 [['bbcurl','바벨컬','팔 앞쪽 · 이두','jc-bbcurl',{p:['biceps'],s:['forearms'],a:['triceps']},'bar'],['incurl','인클라인 덤벨컬','팔 앞쪽 · 이두 길게','jc-incurl',{p:['biceps'],s:['forearms'],a:['triceps']},'db'],['hcurl','케이블 해머컬','팔 바깥 · 아래팔','jc-hammer',{p:['biceps','forearms'],s:[],a:['triceps']},'stack'],['ohext','덤벨 오버헤드 익스텐션','팔 뒤쪽 · 삼두 길게','jc-ohext',{p:['triceps'],s:['abs'],a:['biceps']},'db'],['cpush','케이블 푸시다운','팔 뒤쪽 · 삼두','jc-pushdown',{p:['triceps'],s:['abs','forearms'],a:['biceps']},'stack']].forEach(([id,name,part,f,mus,ty])=>{EX[id]=EX[id]||{name,group:'arms',cls:true,part,quick:[],setup:[],mus,video:`assets/${f}.mp4`,vposter:`assets/${f}.jpg`,thumb:`assets/${f}.jpg`};if(ty!=='stack')TYPE[id]=ty});
 const TR_REP={new:[15,15,3],some:[12,15,4],advanced:[12,12,5]};
 function classPlan(tid){const t=TRAINERS[tid],p=data.profile||{},lv=trLv(),[repMin,repMax,target]=TR_REP[lv];
-  const queue=t.steps.map(st=>({id:st.eid,target,done:[],rest:60,repMin,repMax,lastHard:false}));
+  const old=p.age==='senior',careP=!!p.care,cap=old||careP?2:target;
+  const queue=t.steps.map((st,i)=>({id:st.eid,st:i,target:Math.min(target,cap),done:[],rest:60+(old?15:0),repMin,repMax,lastHard:false,light:careP}));
   const goals=goalsOf(p);
   return {queue,warm:3,walk:5,time:35,condition:'normal',goal:goals[0]||'muscle',goals,focus:null,cls:tid,level:lv,days:p.days===3?3:2,week:1,cycle:1,slot:strengthLogs().length,index:-1,phase:'warm',started:Date.now(),note:''}}
 function trVideo(st){return `<div class="tr-v"><video id="trv" src="${st.vid}" poster="${st.poster||''}" controls playsinline preload="metadata"></video></div>${st.ch?`<div class="tr-ch" aria-label="영상 구간 바로가기">${st.ch.map(c=>`<button data-act="tr-seek" data-t="${c[1]}">${esc(c[0])} <small>${Math.floor(c[1]/60)}:${String(c[1]%60).padStart(2,'0')}</small></button>`).join('')}</div>`:''}`}
@@ -1644,7 +1660,10 @@ function editLog(l,idx){return `<div class="log stack"><div class="log-h"><b>${f
 function ageBand(b){const m=/^(\d{4})-?(\d{2})-?(\d{2})$/.exec(String(b||''));if(!m)return 'young';const now=new Date();let a=now.getFullYear()-+m[1];if(now.getMonth()+1<+m[2]||(now.getMonth()+1===+m[2]&&now.getDate()<+m[3]))a--;return a>=65?'senior':a>=40?'middle':'young'}
 function startOfWeek(d){const x=new Date(d);const k=(x.getDay()+6)%7;x.setDate(x.getDate()-k);x.setHours(0,0,0,0);return x}
 async function keepAwake(on){try{if(on&&!wake&&navigator.wakeLock){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null)}if(!on&&wake){await wake.release();wake=null}}catch(e){}}
-function readInputs(){const k=$('#kg-in')?.value.trim(), r=$('#rep-in')?.value.trim();return {kg:k===''||k==null||!isFinite(+k)?null:Math.max(0,+k),reps:Math.max(1,Math.round(+r||0))}}
+function readInputs(){const k=$('#kg-in')?.value.trim().replace(',','.'), r=$('#rep-in')?.value.trim();const kg=k===''||k==null||!isFinite(+k)?null:+k, reps=Math.round(+r);
+  if(kg!=null&&(kg<0||kg>300)){toast('무게는 0~300kg 사이로 적어주세요.');$('#kg-in')?.focus();return null}
+  if(!(reps>=1&&reps<=100)){toast('횟수는 1~100회 사이로 적어주세요.');$('#rep-in')?.focus();return null}
+  return {kg,reps}}
 function startRest(){
   const s=data.active,e=s.queue[s.index];
   if(!s.restEnd) s.restEnd=Date.now()+e.rest*1000;
@@ -1668,19 +1687,20 @@ const ANALYTICS_ID='0be13412-799f-4037-af5f-5daf552ff738';
 const SYNC_URL='https://script.google.com/macros/s/AKfycbxyuB5y44u2mK_0RgSBqw40oU0HoS1XMpAv2Onw3c13qbKSkxSyhf7K7iR5Hdn_GYEK/exec';
 function syncOn(){return !!(SYNC_URL&&data.sync&&data.sync.name&&data.sync.pin)}
 function devCode(){if(!data.dev){data.dev=Math.random().toString(36).slice(2,6).toUpperCase();save()}return data.dev}
-function visit(kind,detail){try{if(!SYNC_URL||ON_CLAUDE)return;const me=syncOn()&&data.sync.v>=2;fetch(SYNC_URL,{method:'POST',keepalive:true,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'visit',name:me?data.sync.name:'',pin:me?data.sync.pin:'',dev:devCode(),kind,detail:String(detail||'').slice(0,120)})}).catch(()=>{})}catch(e){}}
+function visit(kind,detail){try{if(!SYNC_URL||ON_CLAUDE)return;const me=syncOn()&&data.sync.v>=2;if(!me)return;fetch(SYNC_URL,{method:'POST',keepalive:true,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'visit',name:me?data.sync.name:'',pin:me?data.sync.pin:'',dev:devCode(),kind,detail:String(detail||'').slice(0,120)})}).catch(()=>{})}catch(e){}}
 async function cloud(action,extra){const r=await fetch(SYNC_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,...extra})});return r.json()}
 function ym(d=new Date()){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
 let cloudBusy=false;
-async function cloudMerge(){if(data.sync.merged)return true;const r=await cloud('load',{name:data.sync.name,pin:data.sync.pin});
-  if(r&&r.ok&&r.data){importText(r.data,true)}else if(!(r&&r.err==='none'))return false;data.sync.merged=true;save();return true}
+// 저장하기 전에 매번 서버 보관본을 먼저 받아 합쳐요 (다른 폰에서 새로 쌓은 기록이 덮어써지지 않게)
+async function cloudMerge(){const r=await cloud('load',{name:data.sync.name,pin:data.sync.pin});
+  if(r&&r.ok&&r.data){if(!importText(r.data,true,true)){try{localStorage.setItem(KEY+'-cloud-bad-'+Date.now(),String(r.data).slice(0,2e6))}catch(_){}return false}}else if(!(r&&r.err==='none'))return false;data.sync.merged=true;save();return true}
 async function cloudSave(silent){if(!syncOn()||cloudBusy)return false;cloudBusy=true;data.sync.dirty=true;save();try{if(!(await cloudMerge())){if(!silent)toast('보관하지 못했어요. 잠시 후 다시 해주세요.');return false}const sl=strengthLogs();const r=await cloud('save',{name:data.sync.name,pin:data.sync.pin,data:backupPayload(),month:ym(),monthCount:monthCount(),total:sl.length,last:sl.length?sl[sl.length-1].date:'',rank:data.sync.rank!==false});
   if(r&&r.ok){data.sync.at=new Date().toISOString();data.sync.dirty=false;save();rankCache=null;if(!silent){toast('기록을 안전하게 보관했어요.');render()}return true}
   if(!silent)toast('보관하지 못했어요. 잠시 후 다시 해주세요.');return false}catch(e){if(!silent)toast('인터넷 연결을 확인해 주세요.');return false}finally{cloudBusy=false}}
 async function cloudLoad(name,pin){toast('기록을 찾고 있어요…');try{const r=await cloud('load',{name,pin});if(!r||!r.ok){toast(r&&r.err==='none'?'이 이름·번호로 보관된 기록이 없어요. 이름과 번호를 다시 확인해주세요.':r&&r.err==='locked'?'번호를 여러 번 틀려서 10분 동안 잠겼어요. 잠시 후 다시 해주세요.':'불러오지 못했어요. 잠시 후 다시 해주세요.');return}
-  data.sync={name,pin,rank:data.sync?.rank!==false,merged:true};save();importText(r.data);cloudSave(true)}catch(e){toast('인터넷 연결을 확인해 주세요.')}}
+  data.sync={name,pin,rank:data.sync?.rank!==false,merged:true};save();if(importText(r.data))cloudSave(true);else{try{localStorage.setItem(KEY+'-cloud-bad-'+Date.now(),String(r.data).slice(0,2e6))}catch(_){}}}catch(e){toast('인터넷 연결을 확인해 주세요.')}}
 const SETUPV={"0": ["assets/setup/s-0.mp4", 26], "1": ["assets/setup/s-1.mp4", 29], "2": ["assets/setup/s-2.mp4", 36], "3": ["assets/setup/s-3.mp4", 24], "5": ["assets/setup/s-5.mp4", 31], "6": ["assets/setup/s-6.mp4", 21], "7": ["assets/setup/s-7.mp4", 24], "8": ["assets/setup/s-8.mp4", 45], "9": ["assets/setup/s-9.mp4", 25], "10": ["assets/setup/s-10.mp4", 34], "11": ["assets/setup/s-11.mp4", 15], "13": ["assets/setup/s-13.mp4", 15], "4s": ["assets/setup/s-4s.mp4", 29], "4l": ["assets/setup/s-4l.mp4", 15], "slp": ["assets/setup/s-slp.mp4", 35], "abd": ["assets/setup/s-abd.mp4", 9], "add": ["assets/setup/s-add.mp4", 20], "lsp": ["assets/setup/s-lsp.mp4", 29], "lip": ["assets/setup/s-lip.mp4", 39], "lfp": ["assets/setup/s-lfp.mp4", 32], "curl": ["assets/setup/s-curl.mp4", 13], "wpd": ["assets/setup/s-wpd.mp4", 19], "hrow": ["assets/setup/s-hrow.mp4", 22], "mrow": ["assets/setup/s-mrow.mp4", 13], "lrow": ["assets/setup/s-lrow.mp4", 22], "drow": ["assets/setup/s-drow.mp4", 18], "dsp": ["assets/setup/s-dsp.mp4", 21], "split": ["assets/setup/s-split.mp4", 20], "sl": ["assets/setup/s-sl.mp4", 11], "fp": ["assets/setup/s-fp.mp4", 25]};
-function setupVid(id){const v=SETUPV[id];if(!v)return '';return `<div class="setv"><video src="${v[0]}" poster="${v[0].replace('.mp4','.jpg')}" autoplay muted loop playsinline preload="metadata" aria-label="기구 세팅 영상(소리 없음)"></video><span class="setv-tag">🎬 세팅만 보기 · 소리 없이 반복 · ${v[1]}초</span></div>`}
+function setupVid(id){const v=SETUPV[id];if(!v)return '';return `<div class="setv"><video src="${v[0]}" poster="${v[0].replace('.mp4','.jpg')}" controls muted loop playsinline preload="metadata" aria-label="기구 세팅 영상(소리 없음)"></video><span class="setv-tag">🎬 세팅만 보기 · 눌러서 재생 · ${v[1]}초</span></div>`}
 function syncForm(){const p=data.profile;return `<div class="sync-form stack">
   <label class="sy-f"><b><i>1</i>이름</b><input id="sy-name" class="inp inp-big" maxlength="12" autocomplete="name" value="${esc(data.sync?.name||p?.name||'')}" placeholder="예: 김지수"></label>
   <label class="sy-f"><b><i>2</i>전화번호 뒷자리 4개</b><input id="sy-pin" class="inp inp-big inp-pin" inputmode="numeric" maxlength="4" pattern="[0-9]*" placeholder="예: 1234"></label>
@@ -1692,7 +1712,7 @@ function syncBox(){if(!SYNC_URL)return '';
   return `<div class="sync-card sync-hi stack"><div class="sync-top"><span class="sync-ic" aria-hidden="true">☁️</span><div><p class="step-label">기록 안 잃어버리기 · 30초면 끝</p><h2>폰을 바꿔도 기록이 그대로</h2></div></div><p class="sync-lead">이름과 전화번호 뒷자리 <b>딱 2가지</b>만 넣으면, 운동할 때마다 자동으로 보관되고 <b>석계점 랭킹</b>에도 참여해요.</p>${syncForm()}</div>`}
 let rankCache=null;
 async function loadRank(){const box=$('#rank-box');if(!box||!SYNC_URL)return;
-  if(!rankCache||Date.now()-rankCache.t>10*60000){try{const r=await cloud('rank',{month:ym(),name:data.sync?.name||'',pin:data.sync?.pin||''});if(!r||!r.ok)return;rankCache={t:Date.now(),r}}catch(e){return}}
+  if(!rankCache||rankCache.m!==ym()||Date.now()-rankCache.t>10*60000){try{const r=await cloud('rank',{month:ym(),name:data.sync?.name||'',pin:data.sync?.pin||''});if(!r||!r.ok)return;rankCache={t:Date.now(),m:ym(),r}}catch(e){return}}
   const b=$('#rank-box');if(!b)return;const r=rankCache.r,m=new Date().getMonth()+1;if(!r.top.length&&!syncOn())return;
   b.innerHTML=`<div class="rank-card"><div class="rk-h"><b>🏅 ${m}월 석계점 운동 랭킹</b><span>${r.people}명 참여</span></div>
   ${r.top.length?`<ol class="rk-l">${r.top.slice(0,5).map(x=>`<li><i>${x.place}</i><span>${esc(x.name)}</span><b class="tnum">${x.n}회</b></li>`).join('')}</ol>`:'<p class="small">이번 달 첫 기록의 주인공이 되어보세요!</p>'}
@@ -1728,7 +1748,7 @@ function playBox(box,src,poster){
 }
 
 /* ---------- workout actions ---------- */
-function beginWorkout(){data.active=plan(today.time,today.condition,today.focus);save();keepAwake(true);go('workout')}
+function beginWorkout(){if(data.active&&data.active.queue&&data.active.queue.some(e=>e.done&&e.done.length)){toast('진행 중인 운동이 있어요. 이어서 하거나 정리한 뒤 시작해요.');return go('workout')}data.active=plan(today.time,today.condition,today.focus);save();keepAwake(true);go('workout')}
 function nextExercise(){const s=data.active;s.index++;s.restEnd=null;s.restStart=null;view.kg=null;view.reps=null;if(s.index>=s.queue.length){s.phase='walk';say(`기구 운동 끝! 마무리로 ${s.walk}분만 걸어요.`,'walk')}else{s.phase='ex'}save();go('workout');if(s.phase==='ex')sayExercise()}
 function finishWorkout(withWalk){
   const s=data.active;
@@ -1772,7 +1792,7 @@ document.addEventListener('click',async ev=>{
   if(d.act==='st-pause'){const v=$('#st-vid');if(!v)return;if(v.paused){v.play().catch(()=>{});b.textContent='❚❚ 잠깐 멈춤';stState&&(stState.paused=false)}else{v.pause();b.textContent='▶ 계속하기';stState&&(stState.paused=true)}return}
   if(d.act==='mv-snd'){const v=b.closest('[data-mv]').querySelector('video');v.muted=!v.muted;if(!v.muted){v.volume=1;v.play().catch(()=>{})}b.textContent=v.muted?'🔇 소리 켜기':'🔊 소리 끄기';b.setAttribute('aria-pressed',String(!v.muted));return}
   if(d.act==='mv-slow'){const v=b.closest('[data-mv]').querySelector('video');const slow=v.playbackRate===1;v.playbackRate=slow?0.5:1;b.classList.toggle('on',slow);b.setAttribute('aria-pressed',String(slow));b.textContent=slow?'1배':'0.5배';toast(slow?'천천히 보여드려요 (0.5배)':'원래 속도로 돌아왔어요');return}
-  if(d.act==='mv-pp'){const v=b.closest('[data-mv]').querySelector('video');if(v.paused){v.play().catch(()=>{});b.textContent='❚❚'}else{v.pause();b.textContent='▶'}return}
+  if(d.act==='mv-pp'){const v=b.closest('[data-mv]').querySelector('video');if(v.paused){v.play().catch(()=>{b.textContent='▶';toast('영상을 재생하지 못했어요. 영상을 한 번 눌러 주세요.')})}else{v.pause()}return}
   if(d.act==='mv-fs'){const v=b.closest('[data-mv]').querySelector('video');try{(v.requestFullscreen||v.webkitEnterFullscreen||v.webkitRequestFullscreen).call(v)}catch(e){toast('이 화면에서는 크게 보기가 안 돼요.')}return}
   if(d.act==='mv-ai'){const box=document.querySelector('[data-mv]');if(!box)return;const v=box.querySelector('video'),tag=box.querySelector('[data-mvtag]');const toAi=!b.classList.contains('on');const sb=box.querySelector('.mv-snd');if(sb){sb.hidden=toAi;sb.textContent='🔇 소리 켜기';sb.setAttribute('aria-pressed','false')}v.muted=true;const src=toAi?d.ai:d.real;const dim=D.vdim[src]||[16,9];box.style.aspectRatio=dim[0]+'/'+dim[1];box.classList.toggle('portrait',dim[1]>dim[0]);v.poster=src.replace('.mp4','.poster.jpg');v.src=src;v.play().catch(()=>{});tag.textContent=toAi?'근육 사용 영상 · AI':'실제 영상';b.classList.toggle('on',toAi);b.textContent=toAi?'▶ 실제 영상으로 돌아가기':'💪 근육 사용 영상 보기';return}
   if(d.bmv){const w=b.closest('.bm-wrap');const h=w.querySelector('.bm-hint');if(h&&d.bmv!=='front'&&d.bmv!=='back'||h&&b.querySelector('.dot'))h.hidden=true;w.querySelector('svg').setAttribute('viewBox',d.vb);w.querySelectorAll('[data-bmv]').forEach(x=>x.setAttribute('aria-pressed',x===b));return}
@@ -1781,10 +1801,10 @@ document.addEventListener('click',async ev=>{
   if(d.tab){view.tab=d.tab;view.edit=null;return render()}
   if(d.edit){view.edit=+d.edit;pending=null;return render()}
   if('editCancel' in d){view.edit=null;return render()}
-  if(d.editSave){const l=data.logs[+d.editSave];document.querySelectorAll('[data-ek]').forEach(inp=>{const [ii,ri]=inp.dataset.ek.split('-').map(Number);const v=inp.value.trim();l.items[ii].records[ri].kg=v===''||!isFinite(+v)?null:Math.max(0,+v)});document.querySelectorAll('[data-er]').forEach(inp=>{const [ii,ri]=inp.dataset.er.split('-').map(Number);const v=Math.round(+inp.value);if(v>0)l.items[ii].records[ri].reps=v});view.edit=null;save();toast('기록을 고쳤어요.');return render()}
+  if(d.editSave){const l=data.logs[+d.editSave];l.ed=Date.now();document.querySelectorAll('[data-ek]').forEach(inp=>{const [ii,ri]=inp.dataset.ek.split('-').map(Number);const v=inp.value.trim();const n=+v.replace(',','.');if(v===''||!isFinite(n))l.items[ii].records[ri].kg=null;else if(n>=0&&n<=300)l.items[ii].records[ri].kg=n});document.querySelectorAll('[data-er]').forEach(inp=>{const [ii,ri]=inp.dataset.er.split('-').map(Number);const v=Math.round(+inp.value);if(v>0&&v<=100)l.items[ii].records[ri].reps=v});view.edit=null;save();toast('기록을 고쳤어요.');return render()}
   if(d.del){pending=+d.del;return render()}
   if('delNo' in d){pending=null;return render()}
-  if(d.delYes){data.logs.splice(+d.delYes,1);pending=null;save();toast('기록을 지웠어요.');return render()}
+  if(d.delYes){const rm=data.logs.splice(+d.delYes,1)[0];if(rm)data.delLogs=(data.delLogs||[]).concat(rm.date).slice(-500);pending=null;save();toast('기록을 지웠어요.');return render()}
   const s=data.active;
   switch(d.act){
     case 'start':{today.focus=null;if(!data.profile){onboard={step:0,name:'',days:2,goals:[],needs:[]};return go('onboard')}const g=daysSinceLast();today.gap=g!=null&&g>=14?g:0;if(today.gap)today.condition='light';return go('today')}
@@ -1797,20 +1817,20 @@ document.addEventListener('click',async ev=>{
     case 'ob-prev': captureName(); onboard.step=Math.max(0,onboard.step-1); return render();
     case 'begin': return beginWorkout();
     case 'warm-done': return nextExercise();
-    case 'set-done':{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume&&actx.resume()}catch(e){}const e=s.queue[s.index];const r=readInputs();e.done.push(r);view.kg=r.kg;view.reps=null;s.restEnd=null;s.restStart=null;
+    case 'set-done':{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume&&actx.resume()}catch(e){}const e=s.queue[s.index];const r=readInputs();if(!r)return;e.done.push(r);view.kg=r.kg;view.reps=null;s.restEnd=null;s.restStart=null;
       if(e.done.length>=e.target){s.phase='effort';say(`${EX[e.id].name} 끝! 어땠는지 골라주세요.`,'exdone')}else{s.phase='rest';s.said=0;say(`잘했어요. ${e.rest}초 쉬어요.`,'rest')}save();return go('workout',{kg:r.kg})}
     case 'rest-end': s.phase='ex';s.restEnd=null;s.restStart=null;save();go('workout',{kg:view.kg});return sayExercise();
     case 'form-down':{const e=s.queue[s.index],lastkg=e.done[e.done.length-1].kg,nk=Math.max(0,lastkg-stepOf(e.id));e.formDrop=true;view.kg=nk;save();toast(`좋은 판단이에요! 다음 세트는 ${nk}kg으로 해요.`);b.remove();return}
     case 'rest-add': s.restEnd=Math.max(s.restEnd,Date.now())+30000;save();return;
     case 'swap':{const e=s.queue[s.index],x=EX[e.id];const used=new Set(s.queue.map(q=>q.id.replace(/^4[sl]$/,'4')));
-      const senior=data.profile?.age==='senior'&&data.profile?.level==='new';
+      const senior=data.profile?.age==='senior';
       const prefs=(SWAP[e.id]||[]).concat(Object.keys(EX).filter(k=>!EX[k].cls&&EX[k].group===x.group));
       const novice=data.profile?.level==='new', okFree=k=>!(novice&&HARD(k))&&(!FREE(k)||(!novice&&(kind(k)==='db'||data.profile?.level==='advanced')));
       const alt=prefs.find(k=>k!==e.id&&EX[k]&&!used.has(k.replace(/^4[sl]$/,'4'))&&k!=='13'&&!(senior&&(k==='9'||k==='12'))&&okFree(k));
       const had=e.done.length;
       if(!alt){toast('같은 부위 다른 기구가 없어요. 잠깐 기다리거나 건너뛰어요.');return}
       if(had){s.queue.splice(s.index,0,{...e,done:[...e.done],target:e.done.length,effort:'ok'});s.index++}
-      const ne=s.queue[s.index];ne.id=alt;ne.done=[];ne.effort=null;save();toast(`${EX[alt].name}(으)로 바꿨어요.${had?' 앞에서 한 세트는 기록해뒀어요.':''}`);return go('workout')}
+      const ne=s.queue[s.index];ne.id=alt;ne.done=[];ne.effort=null;ne.formDrop=false;save();toast(`${EX[alt].name}(으)로 바꿨어요.${had?' 앞에서 한 세트는 기록해뒀어요.':''}`);return go('workout')}
     case 'skip': return nextExercise();
     case 'undo-set':{const e=s.queue[s.index];const r=e.done.pop();if(!r)return;s.phase='ex';s.restEnd=null;s.restStart=null;save();toast('방금 세트를 다시 적을 수 있어요. 고친 뒤 완료를 눌러요.');return go('workout',{kg:r.kg,reps:r.reps})}
     case 'end-early':{const e=s.queue[s.index];e.target=e.done.length;s.phase='effort';s.restEnd=null;s.restStart=null;save();return go('workout')}
@@ -1925,25 +1945,29 @@ async function exportLogs(){
   $('#copy-area').innerHTML=`<p class="small">${sent?'다운로드 폴더에 파일이 안 보이면':'이 화면에서는 파일 저장이 안 돼요.'} 아래 글을 복사해 메모장이나 카톡 '나와의 채팅'에 보관하세요.</p><textarea class="copy" id="copy-txt" readonly>${esc(text)}</textarea><button class="btn btn-soft" data-act="copy">복사하기</button>`;
 }
 function importFile(file){const fr=new FileReader();fr.onload=()=>importText(fr.result);fr.onerror=()=>toast('파일을 읽지 못했어요. 다시 골라주세요.');fr.readAsText(file)}
-function importText(txt,quiet){{try{
+function importText(txt,quiet,merge){{try{
     const j=JSON.parse(txt);if(!j||j.app!=='amazing-seokgye'||!j.data||!Array.isArray(j.data.logs))throw 0;
     const nameToId={};Object.entries(EX).forEach(([k,x])=>nameToId[x.name]=k);nameToId['레그프레스']='0';nameToId['시티드 로우']='3';
-    const logs=j.data.logs.slice(0,3000).map(l=>({date:String(l.date||''),goal:l.goal||null,minutes:l.minutes||null,items:(l.items||[]).slice(0,30).map(i=>{
+    const logs=j.data.logs.slice(-3000).map(l=>({date:String(l.date||''),...(+l.ed>0?{ed:+l.ed}:{}),goal:l.goal||null,minutes:l.minutes||null,items:(l.items||[]).slice(0,30).map(i=>{
       if(i.cardio||i.minutes&&!i.records&&!i.sets) return {cardio:true,name:String(i.name||'걷기'),minutes:+i.minutes||0};
       const recs=Array.isArray(i.records)?i.records.map(r=>({kg:r.kg==null||!isFinite(+r.kg)?null:+r.kg,reps:+r.reps||0})):Array.from({length:Math.min(+i.sets||0,20)},()=>({kg:i.kg==null?null:+i.kg,reps:0}));
       const o={id:i.id!=null&&EX[String(i.id)]?String(i.id):nameToId[i.name]||null,name:String(i.name||''),records:recs,effort:['easy','ok','hard'].includes(i.effort)?i.effort:null};
       if(+i.repMax>0)o.repMax=+i.repMax;if(i.formDrop)o.formDrop=true;return o;
     }),...(l.focus&&FOCUS[l.focus]?{focus:l.focus}:{}),...(l.cls&&TRAINERS[l.cls]?{cls:l.cls}:{})})).filter(l=>!isNaN(new Date(l.date)));
-    const seen=new Set(data.logs.map(l=>l.date));let added=0;
-    logs.forEach(l=>{if(!seen.has(l.date)){data.logs.push(l);added++}});
+    const seen=new Map(data.logs.map(l=>[l.date,l]));let added=0;
+    const gone=merge?new Set(data.delLogs||[]):null; // 이 폰에서 지운 기록은 클라우드 합치기 때 되살리지 않아요
+    logs.forEach(l=>{if(gone&&gone.has(l.date))return;const cur=seen.get(l.date);
+      if(!cur){data.logs.push(l);seen.set(l.date,l);added++;return}
+      // 같은 시간 기록이 양쪽에 있으면: 나중에 고친 쪽을 쓰고, 밀려난 쪽은 지우지 않고 따로 보관해요
+      if((l.ed||0)>(cur.ed||0)&&JSON.stringify(l.items)!==JSON.stringify(cur.items)){try{localStorage.setItem(KEY+'-conflict-'+Date.now()+'-'+added,JSON.stringify(cur))}catch(_){}Object.keys(cur).forEach(k=>delete cur[k]);Object.assign(cur,l)}});
     data.logs.sort((a,b)=>new Date(a.date)-new Date(b.date));
     if(!data.profile&&j.data.profile){const p=j.data.profile;data.profile={name:String(p.name||'회원').slice(0,12),goal:GOALS[p.goal]?p.goal:'daily',level:LEVELS[p.level]?p.level:LEVELS[p.exp]?p.exp:'new',age:AGES[p.age]?p.age:ageBand(p.birth),days:+p.days===3?3:2,sex:p.sex==='female'||p.sex==='male'?p.sex:null}}
-    if(j.data.equip&&typeof j.data.equip==='object')Object.entries(j.data.equip).forEach(([k,v])=>{if(EX[k]&&typeof v==='string')data.equip[k]=v.slice(0,40)});
-    save();if(quiet){if(added){toast(`보관된 기록 ${added}개를 합쳤어요.`);render()}return}toast(added?`기록 ${added}개를 가져왔어요.`:'새로 가져올 기록이 없어요.');render();
-  }catch(e){if(!quiet)toast('이 프로그램에서 저장한 기록 파일인지 확인해주세요.')}}
+    if(j.data.equip&&typeof j.data.equip==='object')Object.entries(j.data.equip).forEach(([k,v])=>{if(EX[k]&&typeof v==='string'&&!(merge&&data.equip[k]))data.equip[k]=v.slice(0,40)});
+    save();if(quiet){if(added){toast(`보관된 기록 ${added}개를 합쳤어요.`);render()}return true}toast(added?`기록 ${added}개를 가져왔어요.`:'새로 가져올 기록이 없어요.');render();return true;
+  }catch(e){if(!quiet)toast('이 프로그램에서 저장한 기록 파일인지 확인해주세요.');return false}}
 }
 
-if(/selftest/.test(location.search))window.__t={save,render,finishWorkout,plan,minutes,suggestion,progress,setData:d=>{data=d},getData:()=>data,EX,SLUG,SWAP,FOCUS,POSE_KIND,ST,GROUPS,D,go:(n,o={})=>{view={name:n,...o};render()},screens:()=>Object.keys(SCREENS),shareImage};
+if(/selftest/.test(location.search))window.__t={save,render,finishWorkout,plan,minutes,suggestion,progress,setData:d=>{data=d},getData:()=>data,EX,SLUG,SWAP,FOCUS,POSE_KIND,ST,GROUPS,D,importText,cloudSave,classPlan,go:(n,o={})=>{view={name:n,...o};render()},screens:()=>Object.keys(SCREENS),shareImage};
 function fromHash(){if(location.hash==='#posetest'){view={name:'pose',id:'12',from:'guides'};setTimeout(()=>document.querySelector('[data-act="pose-sample"]')?.click(),800);return true}const m=/^#m-([a-z]+)$/.exec(location.hash||'');if(!m)return false;const id=Object.keys(SLUG).find(k=>SLUG[k]===m[1]);if(!id||!EX[id])return false;view={name:'guide',id,from:'guides',qr:true};return true}
 window.addEventListener('hashchange',()=>{if(fromHash()){render();navInit();window.scrollTo(0,0)}});
 function helloText(){const n=data.profile?.name;return `${n?n+' ':''}회원님, 오늘도 득근입니다. 득근득근.`}
@@ -1955,6 +1979,12 @@ function armHello(){const go=()=>{document.removeEventListener('pointerdown',go,
 function boot(h){if(openRightBrowser(false)){setTimeout(()=>boot2(h),1500);return}boot2(h)}
 function boot2(h){try{const td=new Date().toLocaleDateString('en-CA');data.visitDays=data.visitDays||[];if(data.visitDays[data.visitDays.length-1]!==td){data.visitDays.push(td);data.visitDays=data.visitDays.slice(-30);save();setTimeout(()=>visit('앱 열기',data.logs.length?'운동 기록 '+data.logs.length+'번':'첫 방문'),1500)}}catch(e){}try{if(h&&h.view){view=h.view;onboard=h.onboard||null;today=h.today||today}}catch(e){}fromHash();render();navInit();armHello();try{if(!ON_CLAUDE&&navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(p=>{if(!p)navigator.storage.persist()}).catch(()=>{})}catch(e){}try{if(ANALYTICS_ID&&!ON_CLAUDE){const sc=document.createElement('script');sc.defer=true;sc.src='https://cloud.umami.is/script.js';sc.dataset.websiteId=ANALYTICS_ID;sc.dataset.domains='hyunwoo99657672-tech.github.io';sc.dataset.autoTrack='false';sc.onload=()=>{try{window.umami.track(p=>({...p,url:'/amazing-member/'+(view.name||'home'),title:view.name||'home'}))}catch(e){}};document.head.appendChild(sc)}}catch(e){}try{if(!ON_CLAUDE&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
 try{window.claude?.hot?.snapshot?.(()=>({view,onboard,today}))}catch(e){}
+// 브라우저를 옮겨 오며 ?h=m-기구 로 넘어온 주소를 다시 #m-기구 로 돌려놓아요
+try{const q=new URLSearchParams(location.search);if(q.get('nb')==='1'){try{localStorage.setItem(KEY+'-stay','1')}catch(_){}}const hh=q.get('h');if(hh&&/^m-[a-z]+$/.test(hh)&&!location.hash){q.delete('h');q.delete('nb');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+'#'+hh)}else if(q.get('nb')){q.delete('nb');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash)}}catch(e){}
+// 영상 재생 버튼 모양을 실제 재생 상태와 맞추고, 세팅 영상과 기구 영상이 동시에 나오지 않게 해요
+try{const syncPP=v=>{const b=v&&v.closest&&v.closest('[data-mv]')?.querySelector('.mv-pp');if(b)b.textContent=v.paused?'▶':'❚❚'};
+  document.addEventListener('play',ev=>{const v=ev.target;if(!(v instanceof HTMLVideoElement))return;const inSet=!!v.closest('.setv');document.querySelectorAll('video').forEach(o=>{if(o!==v&&!o.paused&&(inSet||o.closest('.setv')))o.pause()});syncPP(v)},true);
+  document.addEventListener('pause',ev=>syncPP(ev.target),true)}catch(e){}
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 })();
 </script>
